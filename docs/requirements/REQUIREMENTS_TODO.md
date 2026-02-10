@@ -155,7 +155,7 @@
 
 ## Phase 9: README
 
-- [ ] Write `README.md` at project root per `docs/requirements/README-format.md`:
+- [x] Write `README.md` at project root per `docs/requirements/README-format.md`:
   - Project Overview
   - Setup (venv creation, pip install)
   - Usage (how to run with uvicorn)
