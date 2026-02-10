@@ -147,9 +147,9 @@
 
 ## Phase 8: Base Templates & Static Assets
 
-- [ ] Create `src/app/templates/base.html` — shared layout (HTML skeleton, nav, CSS/JS includes)
-- [ ] Add CSS (either a local stylesheet in `src/app/static/` or a CDN link such as Bootstrap or Tailwind) for consistent styling across all pages
-- [ ] Ensure all templates extend `base.html`
+- [x] Create `src/app/templates/base.html` — shared layout (HTML skeleton, nav, CSS/JS includes)
+- [x] Add CSS (either a local stylesheet in `src/app/static/` or a CDN link such as Bootstrap or Tailwind) for consistent styling across all pages
+- [x] Ensure all templates extend `base.html`
 
 ---
 
