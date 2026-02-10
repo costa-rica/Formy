@@ -108,14 +108,13 @@ Create a venv in this project folder for testing.
 - id: int
 - surveyed_person_id: int
 - question_id: int
-- contract_id: int
+- response_id: int
 - created_at: datetime
 - updated_at: datetime
 
 #### Table: Responses
 
 - id: int
-- question_id: int
 - response: str
 - audio_file_path_and_filename: str, this will be the path to the audio file on the server
 - summary: str
