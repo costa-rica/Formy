@@ -27,13 +27,25 @@
       </div>
       <div class="mb-3">
         <label for="password" class="form-label">Password</label>
-        <input
-          type="password"
-          id="password"
-          name="password"
-          class="form-control"
-          required
-        />
+        <div class="input-group">
+          <input
+            type="password"
+            id="password"
+            name="password"
+            class="form-control"
+            required
+            minlength="4"
+          />
+          <button
+            type="button"
+            class="btn btn-outline-secondary"
+            onclick="togglePassword('password', this)"
+            tabindex="-1"
+            aria-label="Toggle password visibility"
+          >
+            <i class="bi bi-eye"></i>
+          </button>
+        </div>
       </div>
       <button type="submit" class="btn btn-primary w-100">Sign in</button>
     </form>
@@ -43,4 +55,20 @@
     </p>
   </div>
 </div>
+{% endblock %}
+
+{% block extra_scripts %}
+<script>
+function togglePassword(fieldId, btn) {
+  const input = document.getElementById(fieldId);
+  const icon  = btn.querySelector('i');
+  if (input.type === 'password') {
+    input.type = 'text';
+    icon.classList.replace('bi-eye', 'bi-eye-slash');
+  } else {
+    input.type = 'password';
+    icon.classList.replace('bi-eye-slash', 'bi-eye');
+  }
+}
+</script>
 {% endblock %}
