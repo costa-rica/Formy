@@ -8,3 +8,4 @@ loguru
 python-jose[cryptography]
 itsdangerous
 aiofiles
+bcrypt
