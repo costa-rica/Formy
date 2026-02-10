@@ -48,18 +48,18 @@
 
 ## Phase 3: Database Models
 
-- [ ] Create `src/app/models/database.py` — SQLite engine and session dependency (SQLModel)
-- [ ] Create `src/app/models/user.py` — `Users` table:
+- [x] Create `src/app/models/database.py` — SQLite engine and session dependency (SQLModel)
+- [x] Create `src/app/models/user.py` — `Users` table:
   - `id`, `username`, `password` (hashed), `email`, `is_admin`, `email_verified`, `created_at`, `updated_at`
-- [ ] Create `src/app/models/surveyed_person.py` — `SurveyedPerson` table:
+- [x] Create `src/app/models/surveyed_person.py` — `SurveyedPerson` table:
   - `id`, `name` (optional), `email` (optional), `phone` (optional), `created_at`, `updated_at`
-- [ ] Create `src/app/models/question.py` — `Questions` table:
+- [x] Create `src/app/models/question.py` — `Questions` table:
   - `id`, `question`, `is_active`, `type` (yes/no / text / multiple choice), `allows_for_audio` (default `true`), `options` (JSON column, multiple choice only), `created_at`, `updated_at`
-- [ ] Create `src/app/models/response.py` — `Responses` table:
+- [x] Create `src/app/models/response.py` — `Responses` table:
   - `id`, `response`, `audio_file_path_and_filename`, `summary`, `created_at`, `updated_at`
-- [ ] Create `src/app/models/junction.py` — `ContractSurveyedPersonQuestionsResponses` table:
+- [x] Create `src/app/models/junction.py` — `ContractSurveyedPersonQuestionsResponses` table:
   - `id`, `surveyed_person_id` (FK → SurveyedPerson), `question_id` (FK → Questions), `response_id` (FK → Responses), `created_at`, `updated_at`
-- [ ] Wire up `create_all` in app startup to initialize all tables on first run
+- [x] Wire up `create_all` in app startup to initialize all tables on first run
 
 ---
 
