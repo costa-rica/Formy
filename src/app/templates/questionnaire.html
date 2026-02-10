@@ -1,0 +1,207 @@
+{% extends "base.html" %}
+{% block title %}Questionnaire — Formy{% endblock %}
+
+{% block content %}
+<div class="row justify-content-center">
+  <div class="col-lg-8">
+    <h2 class="mb-1">Questionnaire</h2>
+    <p class="text-muted mb-4">All questions are optional. Answer as many as you like.</p>
+
+    <form method="post" action="/submit" enctype="multipart/form-data" id="questionnaireForm">
+
+      <!-- ── Contact info ──────────────────────────────────────────────── -->
+      <div class="card mb-4">
+        <div class="card-header">Your information (optional)</div>
+        <div class="card-body row g-3">
+          <div class="col-md-4">
+            <label for="name" class="form-label">Name</label>
+            <input type="text" id="name" name="name" class="form-control" />
+          </div>
+          <div class="col-md-4">
+            <label for="email" class="form-label">Email</label>
+            <input type="email" id="email" name="email" class="form-control" />
+          </div>
+          <div class="col-md-4">
+            <label for="phone" class="form-label">Phone</label>
+            <input type="tel" id="phone" name="phone" class="form-control" />
+          </div>
+        </div>
+      </div>
+
+      <!-- ── Questions ────────────────────────────────────────────────── -->
+      {% for q in questions %}
+      <div class="card mb-3">
+        <div class="card-body">
+          <p class="fw-semibold mb-2">{{ loop.index }}. {{ q.question }}</p>
+
+          {% if q.type == "yes_no" %}
+            <div class="d-flex gap-3">
+              <div class="form-check">
+                <input
+                  class="form-check-input"
+                  type="radio"
+                  name="question_{{ q.id }}"
+                  id="q{{ q.id }}_yes"
+                  value="Yes"
+                />
+                <label class="form-check-label" for="q{{ q.id }}_yes">Yes</label>
+              </div>
+              <div class="form-check">
+                <input
+                  class="form-check-input"
+                  type="radio"
+                  name="question_{{ q.id }}"
+                  id="q{{ q.id }}_no"
+                  value="No"
+                />
+                <label class="form-check-label" for="q{{ q.id }}_no">No</label>
+              </div>
+            </div>
+
+          {% elif q.type == "multiple_choice" and q.options %}
+            {% for opt in q.options %}
+            <div class="form-check">
+              <input
+                class="form-check-input"
+                type="radio"
+                name="question_{{ q.id }}"
+                id="q{{ q.id }}_opt{{ loop.index }}"
+                value="{{ opt }}"
+              />
+              <label class="form-check-label" for="q{{ q.id }}_opt{{ loop.index }}">
+                {{ opt }}
+              </label>
+            </div>
+            {% endfor %}
+
+          {% else %}
+            <textarea
+              name="question_{{ q.id }}"
+              class="form-control"
+              rows="3"
+              placeholder="Your answer…"
+            ></textarea>
+          {% endif %}
+
+          <!-- ── Audio recorder (shown when allows_for_audio is true) ── -->
+          {% if q.allows_for_audio %}
+          <div class="audio-recorder mt-3" data-qid="{{ q.id }}">
+            <div class="d-flex align-items-center gap-2 flex-wrap">
+              <button
+                type="button"
+                class="btn btn-sm btn-outline-secondary record-btn"
+                data-qid="{{ q.id }}"
+              >&#9679; Record</button>
+              <button
+                type="button"
+                class="btn btn-sm btn-outline-danger stop-btn d-none"
+                data-qid="{{ q.id }}"
+              >&#9632; Stop</button>
+              <span class="text-muted small status-text" data-qid="{{ q.id }}"></span>
+            </div>
+            <audio
+              class="mt-2 w-100 d-none playback-audio"
+              data-qid="{{ q.id }}"
+              controls
+            ></audio>
+            <!-- Hidden file input populated by JS before form submit -->
+            <input
+              type="file"
+              name="audio_{{ q.id }}"
+              id="audio_file_{{ q.id }}"
+              accept="audio/*"
+              class="d-none"
+            />
+          </div>
+          {% endif %}
+
+        </div><!-- card-body -->
+      </div><!-- card -->
+      {% else %}
+      <div class="alert alert-info">No active questions at this time.</div>
+      {% endfor %}
+
+      {% if questions %}
+      <div class="d-grid mt-4">
+        <button type="submit" class="btn btn-primary btn-lg">Submit</button>
+      </div>
+      {% endif %}
+
+    </form>
+  </div>
+</div>
+{% endblock %}
+
+{% block extra_scripts %}
+<script>
+/**
+ * In-browser audio recorder using the MediaRecorder API.
+ * For each question with allows_for_audio=true:
+ *   1. User clicks Record — starts MediaRecorder
+ *   2. User clicks Stop   — stops recording, builds a Blob
+ *   3. Blob is assigned to a DataTransfer on the hidden <input type="file">
+ *   4. On form submit, the file is uploaded as multipart form data
+ */
+(function () {
+  const recorders = {};   // qid → MediaRecorder instance
+  const chunks    = {};   // qid → array of Blob chunks
+  const streams   = {};   // qid → MediaStream (to stop tracks on done)
+
+  document.querySelectorAll('.audio-recorder').forEach(widget => {
+    const qid = widget.dataset.qid;
+    const recordBtn  = widget.querySelector('.record-btn');
+    const stopBtn    = widget.querySelector('.stop-btn');
+    const statusText = widget.querySelector('.status-text');
+    const playback   = widget.querySelector('.playback-audio');
+    const fileInput  = document.getElementById(`audio_file_${qid}`);
+
+    recordBtn.addEventListener('click', async () => {
+      try {
+        const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+        streams[qid] = stream;
+        chunks[qid] = [];
+
+        const recorder = new MediaRecorder(stream);
+        recorders[qid] = recorder;
+
+        recorder.ondataavailable = e => {
+          if (e.data.size > 0) chunks[qid].push(e.data);
+        };
+
+        recorder.onstop = () => {
+          const blob = new Blob(chunks[qid], { type: 'audio/webm' });
+          const url  = URL.createObjectURL(blob);
+
+          // Show playback player
+          playback.src = url;
+          playback.classList.remove('d-none');
+
+          // Attach blob to the hidden file input via DataTransfer
+          const dt   = new DataTransfer();
+          const file = new File([blob], `audio_${qid}.webm`, { type: 'audio/webm' });
+          dt.items.add(file);
+          fileInput.files = dt.files;
+
+          statusText.textContent = 'Recording saved.';
+          streams[qid]?.getTracks().forEach(t => t.stop());
+        };
+
+        recorder.start();
+        recordBtn.classList.add('d-none');
+        stopBtn.classList.remove('d-none');
+        statusText.textContent = 'Recording…';
+      } catch (err) {
+        statusText.textContent = 'Microphone access denied.';
+        console.error(err);
+      }
+    });
+
+    stopBtn.addEventListener('click', () => {
+      recorders[qid]?.stop();
+      stopBtn.classList.add('d-none');
+      recordBtn.classList.remove('d-none');
+    });
+  });
+})();
+</script>
+{% endblock %}

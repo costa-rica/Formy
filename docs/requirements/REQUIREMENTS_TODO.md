@@ -120,12 +120,12 @@
 
 ## Phase 7: Questionnaire Page
 
-- [ ] Create `src/app/utilities/audio.py`:
+- [x] Create `src/app/utilities/audio.py`:
   - Build daily subdirectory path: `{AUDIO_FILES_PATH}/YYYYMMDD/`
   - Create subdirectory if it does not exist
   - Build filename: `SurveyedPerson_{id:04d}_Question_{qid:03d}_YYYYMMDD_HHMMSS.mp3`
   - Save uploaded audio file and return full path + filename
-- [ ] Create `src/app/routes/questionnaire.py`:
+- [x] Create `src/app/routes/questionnaire.py`:
   - `GET /` — render questionnaire form with all active questions
   - `POST /submit` — process form submission:
     - Create `SurveyedPerson` record (name, email, phone from form)
@@ -134,14 +134,14 @@
       - If audio file provided, save via `audio.py`, store path in `audio_file_path_and_filename`
       - Create `ContractSurveyedPersonQuestionsResponses` record linking surveyed person, question, and response
     - Redirect to a thank-you / confirmation page
-- [ ] Create `src/app/templates/questionnaire.html`:
+- [x] Create `src/app/templates/questionnaire.html`:
   - SurveyedPerson info fields at the top (name, email, phone — all optional)
   - Render each active question with the appropriate input (yes/no radio, text textarea, multiple choice radio/checkboxes)
   - For questions where `allows_for_audio=true`, show an in-browser audio recorder per question:
     - Record button, stop button, playback, and hidden file input for upload
     - Implemented with the Web MediaRecorder API (JavaScript)
   - Submit button
-- [ ] Create `src/app/templates/thank_you.html` — confirmation page after submission
+- [x] Create `src/app/templates/thank_you.html` — confirmation page after submission
 
 ---
 
