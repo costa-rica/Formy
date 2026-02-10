@@ -15,6 +15,7 @@
         <th>Phone</th>
         <th>Questions</th>
         <th>Updated At</th>
+        <th>Actions</th>
       </tr>
     </thead>
     <tbody>
@@ -37,9 +38,16 @@
           {% endif %}
         </td>
         <td>{{ summary.updated_at.strftime('%Y-%m-%d %H:%M') }}</td>
+        <td>
+          <button
+            type="button"
+            class="btn btn-sm btn-outline-danger"
+            onclick="deletePerson({{ person.id }})"
+          >Delete</button>
+        </td>
       </tr>
       {% else %}
-      <tr><td colspan="6" class="text-center text-muted">No responses yet.</td></tr>
+      <tr><td colspan="7" class="text-center text-muted">No responses yet.</td></tr>
       {% endfor %}
     </tbody>
   </table>
@@ -116,6 +124,19 @@ async function loadDetail(personId) {
   } catch (err) {
     document.getElementById('modalBody').innerHTML =
       `<div class="alert alert-danger">${err.message}</div>`;
+  }
+}
+
+async function deletePerson(personId) {
+  const ok = confirm('Delete this person and all related responses? This cannot be undone.');
+  if (!ok) return;
+
+  try {
+    const res = await fetch(`/admin/responses/${personId}`, { method: 'DELETE' });
+    if (!res.ok) throw new Error('Failed to delete responses.');
+    window.location.reload();
+  } catch (err) {
+    alert(err.message || 'Delete failed.');
   }
 }
 

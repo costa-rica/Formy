@@ -34,6 +34,7 @@ from src.app.models.surveyed_person import SurveyedPerson
 from src.app.utilities.auth import require_admin
 from src.app.models.user import User
 from src.app.utilities import db_backup
+from src.app.utilities import config
 
 router = APIRouter(prefix="/admin", tags=["admin"])
 
@@ -248,6 +249,58 @@ async def response_detail(
             "responses": items,
         }
     )
+
+
+# ---------------------------------------------------------------------------
+# DELETE /admin/responses/{person_id} — delete person + responses
+# ---------------------------------------------------------------------------
+@router.delete("/responses/{person_id}")
+async def delete_responses_for_person(
+    person_id: int,
+    db: Session = Depends(get_session),
+    current_user: User = Depends(require_admin),
+):
+    person = db.get(SurveyedPerson, person_id)
+    if not person:
+        raise HTTPException(status_code=404, detail="Surveyed person not found.")
+
+    links = db.exec(
+        select(SurveyedPersonQuestionResponse)
+        .where(SurveyedPersonQuestionResponse.surveyed_person_id == person_id)
+    ).all()
+    response_ids = [link.response_id for link in links]
+
+    responses = []
+    if response_ids:
+        responses = db.exec(
+            select(QuestionResponse).where(QuestionResponse.id.in_(response_ids))
+        ).all()
+
+    audio_base = Path(config.AUDIO_FILES_PATH or "").resolve() if config.AUDIO_FILES_PATH else None
+    for response in responses:
+        audio_path = response.audio_file_path_and_filename
+        if not audio_path:
+            continue
+        path_obj = Path(audio_path)
+        if path_obj.is_absolute():
+            target = path_obj
+        else:
+            if not audio_base:
+                continue
+            target = (audio_base / path_obj).resolve()
+            if not str(target).startswith(str(audio_base)):
+                continue
+        if target.exists() and target.is_file():
+            target.unlink()
+
+    for link in links:
+        db.delete(link)
+    for response in responses:
+        db.delete(response)
+    db.delete(person)
+    db.commit()
+
+    return JSONResponse({"ok": True})
 
 
 # ---------------------------------------------------------------------------
