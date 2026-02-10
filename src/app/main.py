@@ -35,8 +35,9 @@ async def lifespan(app: FastAPI):
     configure_logging()
 
     # Import here to avoid circular imports; models import config
-    from src.app.models.database import create_db_and_tables
-    create_db_and_tables()
+    from src.app.utilities.on_start_up import check_database, create_admin_user
+    check_database()
+    create_admin_user()
 
     yield
     # Shutdown: nothing to clean up for SQLite
