@@ -1,0 +1,138 @@
+{% extends "base.html" %}
+{% block title %}Responses — Formy Admin{% endblock %}
+
+{% block nav_extra %}
+  <a href="/admin/questions" class="btn btn-sm btn-outline-light">Questions</a>
+  <a href="/admin/responses" class="btn btn-sm btn-outline-light active">Responses</a>
+  <form method="post" action="/logout" class="d-inline">
+    <button class="btn btn-sm btn-outline-danger">Logout</button>
+  </form>
+{% endblock %}
+
+{% block content %}
+<h2 class="mb-4">Responses</h2>
+
+<div class="table-responsive">
+  <table class="table table-hover align-middle">
+    <thead class="table-dark">
+      <tr>
+        <th>ID</th>
+        <th>Name</th>
+        <th>Email</th>
+        <th>Phone</th>
+        <th>Questions</th>
+        <th>Updated At</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for person in people %}
+      {% set summary = summaries[person.id] %}
+      <tr>
+        <td>{{ person.id }}</td>
+        <td>{{ person.name or "—" }}</td>
+        <td>{{ person.email or "—" }}</td>
+        <td>{{ person.phone or "—" }}</td>
+        <td>
+          {% if summary.count > 0 %}
+          <a
+            href="#"
+            class="badge bg-primary text-decoration-none"
+            onclick="loadDetail({{ person.id }}); return false;"
+          >{{ summary.count }}</a>
+          {% else %}
+          <span class="badge bg-secondary">0</span>
+          {% endif %}
+        </td>
+        <td>{{ summary.updated_at.strftime('%Y-%m-%d %H:%M') }}</td>
+      </tr>
+      {% else %}
+      <tr><td colspan="6" class="text-center text-muted">No responses yet.</td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+
+<!-- ── Response detail modal ─────────────────────────────────────────────── -->
+<div class="modal fade" id="detailModal" tabindex="-1">
+  <div class="modal-dialog modal-lg modal-dialog-scrollable">
+    <div class="modal-content">
+      <div class="modal-header">
+        <div>
+          <h5 class="modal-title" id="modalTitle">Responses</h5>
+          <small class="text-muted" id="modalUpdatedAt"></small>
+        </div>
+        <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+      </div>
+      <div class="modal-body" id="modalBody">
+        <div class="text-center py-4">
+          <div class="spinner-border" role="status"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block extra_scripts %}
+<script>
+async function loadDetail(personId) {
+  const modal = new bootstrap.Modal(document.getElementById('detailModal'));
+  document.getElementById('modalBody').innerHTML =
+    '<div class="text-center py-4"><div class="spinner-border" role="status"></div></div>';
+  modal.show();
+
+  try {
+    const res = await fetch(`/admin/responses/${personId}/detail`);
+    if (!res.ok) throw new Error('Failed to load responses.');
+    const data = await res.json();
+
+    const person = data.person;
+    document.getElementById('modalTitle').textContent =
+      `Responses — ${person.name || 'Person #' + person.id}`;
+    document.getElementById('modalUpdatedAt').textContent =
+      `Last updated: ${new Date(data.updated_at).toLocaleString()}`;
+
+    let html = '';
+    if (data.responses.length === 0) {
+      html = '<p class="text-muted">No responses recorded.</p>';
+    } else {
+      data.responses.forEach(item => {
+        html += `<div class="mb-4 border-bottom pb-3">
+          <p class="fw-semibold mb-1">${escapeHtml(item.question)}</p>`;
+
+        if (item.type === 'yes_no') {
+          html += `<p class="mb-1">${escapeHtml(item.response || '—')}</p>`;
+        } else if (item.type === 'multiple_choice') {
+          html += `<p class="mb-1">${escapeHtml(item.response || '—')}</p>`;
+        } else {
+          html += `<p class="mb-1">${escapeHtml(item.response || '—')}</p>`;
+        }
+
+        if (item.audio_path) {
+          html += `<audio controls class="mt-2 w-100">
+            <source src="/audio/${encodeURIComponent(item.audio_path)}" type="audio/mpeg">
+            Your browser does not support audio playback.
+          </audio>`;
+        }
+
+        html += `</div>`;
+      });
+    }
+
+    document.getElementById('modalBody').innerHTML = html;
+  } catch (err) {
+    document.getElementById('modalBody').innerHTML =
+      `<div class="alert alert-danger">${err.message}</div>`;
+  }
+}
+
+function escapeHtml(str) {
+  if (!str) return '';
+  return str
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;');
+}
+</script>
+{% endblock %}

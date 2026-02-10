@@ -106,15 +106,15 @@
 
 ## Phase 6: Admin — Responses View
 
-- [ ] Add responses routes to `src/app/routes/admin.py`:
+- [x] Add responses routes to `src/app/routes/admin.py`:
   - `GET /admin/responses` — query all surveyed people with response counts via junction table
-- [ ] Create `src/app/templates/admin/responses.html`:
+- [x] Create `src/app/templates/admin/responses.html`:
   - Top nav with links to "Questions" and "Responses" pages
   - Table grouped by surveyed person: columns (ID, Name, Email, Phone, Questions count, Updated At)
   - "Questions" count cell is clickable — opens a modal
   - Modal: shows all question/response pairs for that surveyed person (mirroring questionnaire layout); audio responses include an inline `<audio>` player
   - Modal header shows the Updated At timestamp
-- [ ] Add a route to serve audio files (or mount audio directory as static) so the admin modal can play back recordings
+- [x] Add a route to serve audio files (or mount audio directory as static) so the admin modal can play back recordings
 
 ---
 

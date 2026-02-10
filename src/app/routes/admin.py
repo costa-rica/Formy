@@ -1,21 +1,24 @@
 """
 Admin routes (all require admin session):
-  GET    /admin                    — redirect to /admin/questions
-  GET    /admin/questions          — questions management page
-  POST   /admin/questions          — create a new question
-  PUT    /admin/questions/{id}     — update a question
-  DELETE /admin/questions/{id}     — delete a question
-  GET    /admin/responses          — responses overview page
+  GET    /admin                        — redirect to /admin/questions
+  GET    /admin/questions              — questions management page
+  POST   /admin/questions              — create a new question
+  PUT    /admin/questions/{id}         — update a question
+  DELETE /admin/questions/{id}         — delete a question
+  GET    /admin/responses              — responses overview page
+  GET    /admin/responses/{id}/detail  — JSON detail for modal
+  GET    /audio/{path:path}            — serve saved audio files
 """
 
 from __future__ import annotations
 
 import json
 from datetime import datetime
+from pathlib import Path
 from typing import List, Optional
 
 from fastapi import APIRouter, Depends, Form, HTTPException, Request
-from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse
+from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, RedirectResponse
 from loguru import logger
 from sqlmodel import Session, select, func
 
@@ -233,3 +236,22 @@ async def response_detail(
             "responses": items,
         }
     )
+
+
+# ---------------------------------------------------------------------------
+# GET /audio/{path} — serve saved audio files (admin only)
+# ---------------------------------------------------------------------------
+@router.get("/audio/{file_path:path}")
+async def serve_audio(
+    file_path: str,
+    current_user: User = Depends(require_admin),
+):
+    from src.app.utilities import config
+    base = Path(config.AUDIO_FILES_PATH or "")
+    # Resolve and ensure the file is inside the audio root (path traversal guard)
+    target = (base / file_path).resolve()
+    if not str(target).startswith(str(base.resolve())):
+        raise HTTPException(status_code=403, detail="Access denied.")
+    if not target.exists() or not target.is_file():
+        raise HTTPException(status_code=404, detail="Audio file not found.")
+    return FileResponse(str(target), media_type="audio/mpeg")
