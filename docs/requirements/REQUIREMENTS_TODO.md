@@ -28,16 +28,16 @@
 
 ## Phase 2: Core Infrastructure
 
-- [ ] Create `src/app/utilities/config.py` — load and validate all env vars at startup; fatal error (exit non-zero) if required vars are missing or invalid
-- [ ] Create `src/app/utilities/logging_setup.py` — configure Loguru per `LOGGING_PYTHON_V05.md`:
+- [x] Create `src/app/utilities/config.py` — load and validate all env vars at startup; fatal error (exit non-zero) if required vars are missing or invalid
+- [x] Create `src/app/utilities/logging_setup.py` — configure Loguru per `LOGGING_PYTHON_V05.md`:
   - Development: terminal only, DEBUG level
   - Testing: terminal + file, INFO level, rotation
   - Production: file only, INFO level, rotation
   - Enable `backtrace=True`, `diagnose=True`, `enqueue=True` (testing/production)
   - Install `sys.excepthook` for uncaught exceptions
   - Flush logs before exit
-- [ ] Create `src/app/utilities/error_handlers.py` — standard JSON error response helper per `ERROR_REQUIREMENTS.md`; include common error codes (`VALIDATION_ERROR`, `AUTH_FAILED`, `FORBIDDEN`, `NOT_FOUND`, `CONFLICT`, `INTERNAL_ERROR`)
-- [ ] Create `src/app/main.py` — FastAPI app entry point:
+- [x] Create `src/app/utilities/error_handlers.py` — standard JSON error response helper per `ERROR_REQUIREMENTS.md`; include common error codes (`VALIDATION_ERROR`, `AUTH_FAILED`, `FORBIDDEN`, `NOT_FOUND`, `CONFLICT`, `INTERNAL_ERROR`)
+- [x] Create `src/app/main.py` — FastAPI app entry point:
   - Initialize logging and config on startup (lifespan)
   - Mount static files (`/static`)
   - Mount Jinja2 templates
