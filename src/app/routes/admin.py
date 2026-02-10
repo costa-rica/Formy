@@ -1,9 +1,235 @@
 """
-Admin routes — placeholder (built out in Phases 5 & 6).
+Admin routes (all require admin session):
+  GET    /admin                    — redirect to /admin/questions
+  GET    /admin/questions          — questions management page
+  POST   /admin/questions          — create a new question
+  PUT    /admin/questions/{id}     — update a question
+  DELETE /admin/questions/{id}     — delete a question
+  GET    /admin/responses          — responses overview page
 """
 
 from __future__ import annotations
 
-from fastapi import APIRouter
+import json
+from datetime import datetime
+from typing import List, Optional
 
-router = APIRouter(tags=["admin"])
+from fastapi import APIRouter, Depends, Form, HTTPException, Request
+from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse
+from loguru import logger
+from sqlmodel import Session, select, func
+
+from src.app.models.database import get_session
+from src.app.models.junction import SurveyedPersonQuestionResponse
+from src.app.models.question import Question
+from src.app.models.response import Response as QuestionResponse
+from src.app.models.surveyed_person import SurveyedPerson
+from src.app.utilities.auth import require_admin
+from src.app.models.user import User
+
+router = APIRouter(prefix="/admin", tags=["admin"])
+
+
+def _templates():
+    from src.app.main import templates
+    return templates
+
+
+# ---------------------------------------------------------------------------
+# GET /admin — redirect
+# ---------------------------------------------------------------------------
+@router.get("", response_class=RedirectResponse)
+@router.get("/", response_class=RedirectResponse)
+async def admin_root(_: User = Depends(require_admin)):
+    return RedirectResponse(url="/admin/questions", status_code=302)
+
+
+# ---------------------------------------------------------------------------
+# GET /admin/questions
+# ---------------------------------------------------------------------------
+@router.get("/questions", response_class=HTMLResponse)
+async def questions_page(
+    request: Request,
+    db: Session = Depends(get_session),
+    current_user: User = Depends(require_admin),
+):
+    questions = db.exec(select(Question).order_by(Question.id)).all()
+    return _templates().TemplateResponse(
+        "admin/questions.html",
+        {"request": request, "questions": questions, "user": current_user},
+    )
+
+
+# ---------------------------------------------------------------------------
+# POST /admin/questions — create
+# ---------------------------------------------------------------------------
+@router.post("/questions")
+async def create_question(
+    request: Request,
+    question_text: str = Form(..., alias="question"),
+    q_type: str = Form(..., alias="type"),
+    is_active: bool = Form(True),
+    allows_for_audio: bool = Form(True),
+    options: Optional[str] = Form(None),  # JSON string from form
+    db: Session = Depends(get_session),
+    current_user: User = Depends(require_admin),
+):
+    parsed_options: Optional[List[str]] = None
+    if q_type == "multiple_choice" and options:
+        try:
+            parsed_options = [o.strip() for o in options.split("\n") if o.strip()]
+        except Exception:
+            parsed_options = None
+
+    q = Question(
+        question=question_text.strip(),
+        type=q_type,
+        is_active=is_active,
+        allows_for_audio=allows_for_audio,
+    )
+    q.options = parsed_options
+    db.add(q)
+    db.commit()
+    db.refresh(q)
+    logger.info(f"Question created: id={q.id} type={q.type}")
+    return RedirectResponse(url="/admin/questions", status_code=303)
+
+
+# ---------------------------------------------------------------------------
+# PUT /admin/questions/{id} — update (called via fetch/AJAX)
+# ---------------------------------------------------------------------------
+@router.put("/questions/{question_id}")
+async def update_question(
+    question_id: int,
+    request: Request,
+    db: Session = Depends(get_session),
+    current_user: User = Depends(require_admin),
+):
+    body = await request.json()
+    q = db.get(Question, question_id)
+    if not q:
+        raise HTTPException(status_code=404, detail="Question not found.")
+
+    if "question" in body:
+        q.question = body["question"].strip()
+    if "type" in body:
+        q.type = body["type"]
+    if "is_active" in body:
+        q.is_active = bool(body["is_active"])
+    if "allows_for_audio" in body:
+        q.allows_for_audio = bool(body["allows_for_audio"])
+    if "options" in body:
+        raw = body["options"]
+        if q.type == "multiple_choice" and raw:
+            q.options = [o.strip() for o in raw if o.strip()]
+        else:
+            q.options = None
+
+    q.updated_at = datetime.utcnow()
+    db.add(q)
+    db.commit()
+    db.refresh(q)
+    logger.info(f"Question updated: id={q.id}")
+    return JSONResponse({"ok": True, "id": q.id})
+
+
+# ---------------------------------------------------------------------------
+# DELETE /admin/questions/{id}
+# ---------------------------------------------------------------------------
+@router.delete("/questions/{question_id}")
+async def delete_question(
+    question_id: int,
+    db: Session = Depends(get_session),
+    current_user: User = Depends(require_admin),
+):
+    q = db.get(Question, question_id)
+    if not q:
+        raise HTTPException(status_code=404, detail="Question not found.")
+    db.delete(q)
+    db.commit()
+    logger.info(f"Question deleted: id={question_id}")
+    return JSONResponse({"ok": True})
+
+
+# ---------------------------------------------------------------------------
+# GET /admin/responses
+# ---------------------------------------------------------------------------
+@router.get("/responses", response_class=HTMLResponse)
+async def responses_page(
+    request: Request,
+    db: Session = Depends(get_session),
+    current_user: User = Depends(require_admin),
+):
+    # All surveyed people, ordered by most recently updated junction entry
+    people = db.exec(select(SurveyedPerson).order_by(SurveyedPerson.id)).all()
+
+    # Build summary: { surveyed_person_id: { count, updated_at } }
+    summaries: dict = {}
+    for person in people:
+        links = db.exec(
+            select(SurveyedPersonQuestionResponse)
+            .where(SurveyedPersonQuestionResponse.surveyed_person_id == person.id)
+        ).all()
+        count = len(links)
+        latest = max((lnk.updated_at for lnk in links), default=person.updated_at)
+        summaries[person.id] = {"count": count, "updated_at": latest}
+
+    return _templates().TemplateResponse(
+        "admin/responses.html",
+        {
+            "request": request,
+            "people": people,
+            "summaries": summaries,
+            "user": current_user,
+        },
+    )
+
+
+# ---------------------------------------------------------------------------
+# GET /admin/responses/{person_id}/detail — JSON for modal
+# ---------------------------------------------------------------------------
+@router.get("/responses/{person_id}/detail")
+async def response_detail(
+    person_id: int,
+    db: Session = Depends(get_session),
+    current_user: User = Depends(require_admin),
+):
+    person = db.get(SurveyedPerson, person_id)
+    if not person:
+        raise HTTPException(status_code=404, detail="Surveyed person not found.")
+
+    links = db.exec(
+        select(SurveyedPersonQuestionResponse)
+        .where(SurveyedPersonQuestionResponse.surveyed_person_id == person_id)
+    ).all()
+
+    items = []
+    for link in links:
+        q = db.get(Question, link.question_id)
+        r = db.get(QuestionResponse, link.response_id)
+        if q and r:
+            items.append(
+                {
+                    "question_id": q.id,
+                    "question": q.question,
+                    "type": q.type,
+                    "response": r.response,
+                    "audio_path": r.audio_file_path_and_filename,
+                    "updated_at": r.updated_at.isoformat(),
+                }
+            )
+
+    latest = max((i["updated_at"] for i in items), default=person.updated_at.isoformat())
+
+    return JSONResponse(
+        {
+            "person": {
+                "id": person.id,
+                "name": person.name,
+                "email": person.email,
+                "phone": person.phone,
+            },
+            "updated_at": latest,
+            "responses": items,
+        }
+    )

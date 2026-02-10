@@ -88,13 +88,13 @@
 
 ## Phase 5: Admin — Questions Management
 
-- [ ] Create `src/app/routes/admin.py` — admin routes (all protected by admin-only dependency):
+- [x] Create `src/app/routes/admin.py` — admin routes (all protected by admin-only dependency):
   - `GET /admin` — redirect to `/admin/questions`
   - `GET /admin/questions` — render questions page with all questions
   - `POST /admin/questions` — create new question
   - `PUT /admin/questions/{id}` — update question (question text, type, active status, options)
   - `DELETE /admin/questions/{id}` — delete question
-- [ ] Create `src/app/templates/admin/questions.html`:
+- [x] Create `src/app/templates/admin/questions.html`:
   - Top nav with links to "Questions" and "Responses" pages
   - Collapsible section: questions table with columns (ID, Question, Type, Active)
   - Client-side search bar filtering the questions table

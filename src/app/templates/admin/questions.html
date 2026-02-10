@@ -1,0 +1,280 @@
+{% extends "base.html" %}
+{% block title %}Questions — Formy Admin{% endblock %}
+
+{% block nav_extra %}
+  <a href="/admin/questions" class="btn btn-sm btn-outline-light">Questions</a>
+  <a href="/admin/responses" class="btn btn-sm btn-outline-light">Responses</a>
+  <form method="post" action="/logout" class="d-inline">
+    <button class="btn btn-sm btn-outline-danger">Logout</button>
+  </form>
+{% endblock %}
+
+{% block content %}
+<h2 class="mb-4">Questions</h2>
+
+<!-- ── Questions table ──────────────────────────────────────────────────── -->
+<div class="card mb-4">
+  <div
+    class="card-header d-flex justify-content-between align-items-center"
+    role="button"
+    data-bs-toggle="collapse"
+    data-bs-target="#tableSection"
+  >
+    <span>All Questions ({{ questions | length }})</span>
+    <span class="text-muted small">click to expand / collapse</span>
+  </div>
+
+  <div id="tableSection" class="collapse show">
+    <div class="card-body">
+      <input
+        type="text"
+        id="searchInput"
+        class="form-control mb-3"
+        placeholder="Search questions…"
+      />
+
+      <div class="table-responsive">
+        <table class="table table-hover align-middle" id="questionsTable">
+          <thead class="table-dark">
+            <tr>
+              <th class="sortable" data-col="0" style="cursor:pointer;">ID ↕</th>
+              <th class="sortable" data-col="1" style="cursor:pointer;">Question ↕</th>
+              <th class="sortable" data-col="2" style="cursor:pointer;">Type ↕</th>
+              <th class="sortable" data-col="3" style="cursor:pointer;">Active ↕</th>
+              <th>Actions</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for q in questions %}
+            <tr id="row-{{ q.id }}">
+              <td>{{ q.id }}</td>
+              <td class="col-question">{{ q.question }}</td>
+              <td>{{ q.type }}</td>
+              <td>
+                {% if q.is_active %}
+                  <span class="badge bg-success">Yes</span>
+                {% else %}
+                  <span class="badge bg-secondary">No</span>
+                {% endif %}
+              </td>
+              <td>
+                <button
+                  class="btn btn-sm btn-outline-primary me-1"
+                  onclick="openEditModal({{ q.id }}, {{ q.question | tojson }}, '{{ q.type }}', {{ q.is_active | lower }}, {{ q.allows_for_audio | lower }}, {{ (q.options or []) | tojson }})"
+                >Edit</button>
+                <button
+                  class="btn btn-sm btn-outline-danger"
+                  onclick="deleteQuestion({{ q.id }})"
+                >Delete</button>
+              </td>
+            </tr>
+            {% else %}
+            <tr><td colspan="5" class="text-center text-muted">No questions yet.</td></tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div><!-- table-responsive -->
+    </div><!-- card-body -->
+  </div><!-- collapse -->
+</div><!-- card -->
+
+<!-- ── New question form ─────────────────────────────────────────────────── -->
+<div class="card">
+  <div
+    class="card-header d-flex justify-content-between align-items-center"
+    role="button"
+    data-bs-toggle="collapse"
+    data-bs-target="#formSection"
+  >
+    <span>Add New Question</span>
+    <span class="text-muted small">click to expand / collapse</span>
+  </div>
+
+  <div id="formSection" class="collapse show">
+    <div class="card-body">
+      <form method="post" action="/admin/questions">
+        <div class="mb-3">
+          <label for="question" class="form-label">Question</label>
+          <textarea
+            id="question"
+            name="question"
+            class="form-control"
+            rows="2"
+            required
+          ></textarea>
+        </div>
+
+        <div class="mb-3">
+          <label for="type" class="form-label">Type</label>
+          <select id="type" name="type" class="form-select" onchange="toggleOptions(this.value)">
+            <option value="text">Text</option>
+            <option value="yes_no">Yes / No</option>
+            <option value="multiple_choice">Multiple Choice</option>
+          </select>
+        </div>
+
+        <div class="mb-3" id="optionsGroup" style="display:none;">
+          <label for="options" class="form-label">Options (one per line)</label>
+          <textarea
+            id="options"
+            name="options"
+            class="form-control"
+            rows="4"
+            placeholder="Option A&#10;Option B&#10;Option C"
+          ></textarea>
+        </div>
+
+        <div class="mb-3 form-check">
+          <input type="checkbox" class="form-check-input" id="is_active" name="is_active" value="true" checked />
+          <label class="form-check-label" for="is_active">Active</label>
+        </div>
+
+        <div class="mb-3 form-check">
+          <input type="checkbox" class="form-check-input" id="allows_for_audio" name="allows_for_audio" value="true" checked />
+          <label class="form-check-label" for="allows_for_audio">Allow audio response</label>
+        </div>
+
+        <button type="submit" class="btn btn-primary">Create Question</button>
+      </form>
+    </div>
+  </div>
+</div>
+
+<!-- ── Edit modal ────────────────────────────────────────────────────────── -->
+<div class="modal fade" id="editModal" tabindex="-1">
+  <div class="modal-dialog">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h5 class="modal-title">Edit Question</h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+      </div>
+      <div class="modal-body">
+        <input type="hidden" id="editId" />
+        <div class="mb-3">
+          <label class="form-label">Question</label>
+          <textarea id="editQuestion" class="form-control" rows="2"></textarea>
+        </div>
+        <div class="mb-3">
+          <label class="form-label">Type</label>
+          <select id="editType" class="form-select" onchange="toggleEditOptions(this.value)">
+            <option value="text">Text</option>
+            <option value="yes_no">Yes / No</option>
+            <option value="multiple_choice">Multiple Choice</option>
+          </select>
+        </div>
+        <div class="mb-3" id="editOptionsGroup" style="display:none;">
+          <label class="form-label">Options (one per line)</label>
+          <textarea id="editOptions" class="form-control" rows="4"></textarea>
+        </div>
+        <div class="mb-3 form-check">
+          <input type="checkbox" class="form-check-input" id="editIsActive" />
+          <label class="form-check-label" for="editIsActive">Active</label>
+        </div>
+        <div class="mb-3 form-check">
+          <input type="checkbox" class="form-check-input" id="editAllowsAudio" />
+          <label class="form-check-label" for="editAllowsAudio">Allow audio response</label>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+        <button type="button" class="btn btn-primary" onclick="saveEdit()">Save</button>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block extra_scripts %}
+<script>
+// ── Search ──────────────────────────────────────────────────────────────────
+document.getElementById('searchInput').addEventListener('input', function () {
+  const term = this.value.toLowerCase();
+  document.querySelectorAll('#questionsTable tbody tr[id]').forEach(row => {
+    row.style.display = row.textContent.toLowerCase().includes(term) ? '' : 'none';
+  });
+});
+
+// ── Sort ────────────────────────────────────────────────────────────────────
+let sortState = { col: null, asc: true };
+document.querySelectorAll('.sortable').forEach(th => {
+  th.addEventListener('click', () => {
+    const col = parseInt(th.dataset.col);
+    sortState.asc = sortState.col === col ? !sortState.asc : true;
+    sortState.col = col;
+    const tbody = document.querySelector('#questionsTable tbody');
+    const rows = Array.from(tbody.querySelectorAll('tr[id]'));
+    rows.sort((a, b) => {
+      const aText = a.cells[col]?.textContent.trim() ?? '';
+      const bText = b.cells[col]?.textContent.trim() ?? '';
+      return sortState.asc
+        ? aText.localeCompare(bText, undefined, { numeric: true })
+        : bText.localeCompare(aText, undefined, { numeric: true });
+    });
+    rows.forEach(r => tbody.appendChild(r));
+  });
+});
+
+// ── Options toggle (new question form) ─────────────────────────────────────
+function toggleOptions(type) {
+  document.getElementById('optionsGroup').style.display =
+    type === 'multiple_choice' ? '' : 'none';
+}
+
+// ── Edit modal ──────────────────────────────────────────────────────────────
+function openEditModal(id, question, type, isActive, allowsAudio, options) {
+  document.getElementById('editId').value = id;
+  document.getElementById('editQuestion').value = question;
+  document.getElementById('editType').value = type;
+  document.getElementById('editIsActive').checked = isActive;
+  document.getElementById('editAllowsAudio').checked = allowsAudio;
+  document.getElementById('editOptions').value = (options || []).join('\n');
+  toggleEditOptions(type);
+  new bootstrap.Modal(document.getElementById('editModal')).show();
+}
+
+function toggleEditOptions(type) {
+  document.getElementById('editOptionsGroup').style.display =
+    type === 'multiple_choice' ? '' : 'none';
+}
+
+async function saveEdit() {
+  const id = document.getElementById('editId').value;
+  const type = document.getElementById('editType').value;
+  const optionsRaw = document.getElementById('editOptions').value;
+  const options = type === 'multiple_choice'
+    ? optionsRaw.split('\n').map(s => s.trim()).filter(Boolean)
+    : null;
+
+  const body = {
+    question: document.getElementById('editQuestion').value,
+    type,
+    is_active: document.getElementById('editIsActive').checked,
+    allows_for_audio: document.getElementById('editAllowsAudio').checked,
+    options,
+  };
+
+  const res = await fetch(`/admin/questions/${id}`, {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(body),
+  });
+
+  if (res.ok) {
+    window.location.reload();
+  } else {
+    alert('Failed to update question.');
+  }
+}
+
+// ── Delete ──────────────────────────────────────────────────────────────────
+async function deleteQuestion(id) {
+  if (!confirm('Delete this question? This cannot be undone.')) return;
+  const res = await fetch(`/admin/questions/${id}`, { method: 'DELETE' });
+  if (res.ok) {
+    document.getElementById(`row-${id}`)?.remove();
+  } else {
+    alert('Failed to delete question.');
+  }
+}
+</script>
+{% endblock %}
