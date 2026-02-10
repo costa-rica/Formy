@@ -1,12 +1,16 @@
 """
 Admin routes (all require admin session):
-  GET    /admin                        — redirect to /admin/questions
+  GET    /admin                        — admin dashboard (links + DB management)
   GET    /admin/questions              — questions management page
   POST   /admin/questions              — create a new question
   PUT    /admin/questions/{id}         — update a question
   DELETE /admin/questions/{id}         — delete a question
   GET    /admin/responses              — responses overview page
   GET    /admin/responses/{id}/detail  — JSON detail for modal
+  POST   /admin/db/backup              — create a database backup zip
+  POST   /admin/db/restore             — restore database from uploaded zip
+  GET    /admin/db/backups/{filename}  — download a backup zip
+  DELETE /admin/db/backups/{filename}  — delete a backup zip
   GET    /audio/{path:path}            — serve saved audio files
 """
 
@@ -17,7 +21,7 @@ from datetime import datetime
 from pathlib import Path
 from typing import List, Optional
 
-from fastapi import APIRouter, Depends, Form, HTTPException, Request
+from fastapi import APIRouter, Depends, File, Form, HTTPException, Request, UploadFile
 from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, RedirectResponse
 from loguru import logger
 from sqlmodel import Session, select, func
@@ -29,6 +33,7 @@ from src.app.models.response import Response as QuestionResponse
 from src.app.models.surveyed_person import SurveyedPerson
 from src.app.utilities.auth import require_admin
 from src.app.models.user import User
+from src.app.utilities import db_backup
 
 router = APIRouter(prefix="/admin", tags=["admin"])
 
@@ -39,12 +44,19 @@ def _templates():
 
 
 # ---------------------------------------------------------------------------
-# GET /admin — redirect
+# GET /admin — dashboard
 # ---------------------------------------------------------------------------
-@router.get("", response_class=RedirectResponse)
-@router.get("/", response_class=RedirectResponse)
-async def admin_root(_: User = Depends(require_admin)):
-    return RedirectResponse(url="/admin/questions", status_code=302)
+@router.get("", response_class=HTMLResponse)
+@router.get("/", response_class=HTMLResponse)
+async def admin_root(
+    request: Request,
+    current_user: User = Depends(require_admin),
+):
+    backups = db_backup.list_backups()
+    return _templates().TemplateResponse(
+        "admin/index.html",
+        {"request": request, "user": current_user, "backups": backups},
+    )
 
 
 # ---------------------------------------------------------------------------
@@ -255,3 +267,72 @@ async def serve_audio(
     if not target.exists() or not target.is_file():
         raise HTTPException(status_code=404, detail="Audio file not found.")
     return FileResponse(str(target), media_type="audio/mpeg")
+
+
+# ---------------------------------------------------------------------------
+# POST /admin/db/backup — create backup
+# ---------------------------------------------------------------------------
+@router.post("/db/backup")
+async def create_backup(
+    db: Session = Depends(get_session),
+    current_user: User = Depends(require_admin),
+):
+    try:
+        zip_path = db_backup.create_backup(db)
+    except RuntimeError as exc:
+        raise HTTPException(status_code=500, detail=str(exc))
+    return JSONResponse({"ok": True, "filename": zip_path.name})
+
+
+# ---------------------------------------------------------------------------
+# POST /admin/db/restore — restore from uploaded zip
+# ---------------------------------------------------------------------------
+@router.post("/db/restore")
+async def restore_backup(
+    backup_file: UploadFile = File(...),
+    db: Session = Depends(get_session),
+    current_user: User = Depends(require_admin),
+):
+    if not backup_file.filename or not backup_file.filename.endswith(".zip"):
+        raise HTTPException(status_code=400, detail="Upload must be a .zip backup file.")
+    try:
+        zip_bytes = await backup_file.read()
+        db_backup.restore_backup(db, zip_bytes)
+    except Exception as exc:
+        logger.error(f"Restore failed: {exc}")
+        raise HTTPException(status_code=500, detail=f"Restore failed: {exc}")
+    return JSONResponse({"ok": True})
+
+
+# ---------------------------------------------------------------------------
+# GET /admin/db/backups/{filename} — download backup
+# ---------------------------------------------------------------------------
+@router.get("/db/backups/{filename}")
+async def download_backup(
+    filename: str,
+    current_user: User = Depends(require_admin),
+):
+    try:
+        path = db_backup.get_backup_path(filename)
+    except (ValueError, FileNotFoundError) as exc:
+        raise HTTPException(status_code=404, detail=str(exc))
+    return FileResponse(
+        str(path),
+        media_type="application/zip",
+        filename=filename,
+    )
+
+
+# ---------------------------------------------------------------------------
+# DELETE /admin/db/backups/{filename} — delete backup
+# ---------------------------------------------------------------------------
+@router.delete("/db/backups/{filename}")
+async def delete_backup(
+    filename: str,
+    current_user: User = Depends(require_admin),
+):
+    try:
+        db_backup.delete_backup(filename)
+    except (ValueError, FileNotFoundError) as exc:
+        raise HTTPException(status_code=404, detail=str(exc))
+    return JSONResponse({"ok": True})

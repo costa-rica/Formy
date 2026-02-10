@@ -1,0 +1,265 @@
+{% extends "base.html" %}
+{% block title %}Admin — Formy{% endblock %}
+
+{% block content %}
+<h2 class="mb-4">Admin</h2>
+
+<!-- ── Top section: page links ──────────────────────────────────────────── -->
+<div class="row g-3 mb-4">
+  <div class="col-sm-6 col-md-4">
+    <a href="/admin/questions" class="card text-decoration-none text-dark h-100">
+      <div class="card-body d-flex align-items-center gap-3">
+        <i class="bi bi-question-circle fs-2 text-primary"></i>
+        <div>
+          <div class="fw-semibold">Questions</div>
+          <div class="text-muted small">Create and manage survey questions</div>
+        </div>
+      </div>
+    </a>
+  </div>
+  <div class="col-sm-6 col-md-4">
+    <a href="/admin/responses" class="card text-decoration-none text-dark h-100">
+      <div class="card-body d-flex align-items-center gap-3">
+        <i class="bi bi-chat-left-text fs-2 text-success"></i>
+        <div>
+          <div class="fw-semibold">Responses</div>
+          <div class="text-muted small">View surveyed person responses</div>
+        </div>
+      </div>
+    </a>
+  </div>
+</div>
+
+<!-- ── Database management ──────────────────────────────────────────────── -->
+<div class="card">
+  <div
+    class="card-header d-flex justify-content-between align-items-center"
+    role="button"
+    data-bs-toggle="collapse"
+    data-bs-target="#dbSection"
+    aria-expanded="true"
+    aria-controls="dbSection"
+  >
+    <span><i class="bi bi-database me-2"></i>Database Management</span>
+    <span class="text-muted small">click to expand / collapse</span>
+  </div>
+
+  <div id="dbSection" class="collapse show">
+    <div class="card-body">
+
+      <!-- Backup + Restore in a two-column layout -->
+      <div class="row g-4 mb-4">
+
+        <!-- Create backup -->
+        <div class="col-md-6">
+          <h6 class="fw-semibold mb-2">Create Backup</h6>
+          <p class="text-muted small mb-3">
+            Exports all tables to CSV files and compresses them into a zip archive
+            stored in the <code>backups_db</code> folder.
+          </p>
+          <button
+            id="backupBtn"
+            class="btn btn-primary"
+            onclick="createBackup()"
+          >
+            <i class="bi bi-archive me-1"></i> Create Backup Now
+          </button>
+          <div id="backupMsg" class="mt-2 small"></div>
+        </div>
+
+        <!-- Restore from backup -->
+        <div class="col-md-6">
+          <h6 class="fw-semibold mb-2">Restore from Backup</h6>
+          <p class="text-muted small mb-3">
+            Upload a backup zip file to fully restore the database.
+            <strong class="text-danger">This will erase all current data.</strong>
+          </p>
+          <div class="input-group">
+            <input
+              type="file"
+              id="restoreFile"
+              class="form-control"
+              accept=".zip"
+            />
+            <button
+              class="btn btn-danger"
+              type="button"
+              onclick="confirmRestore()"
+            >
+              <i class="bi bi-arrow-counterclockwise me-1"></i> Restore
+            </button>
+          </div>
+          <div id="restoreMsg" class="mt-2 small"></div>
+        </div>
+
+      </div><!-- row -->
+
+      <!-- Backup list -->
+      <h6 class="fw-semibold mb-2">Saved Backups</h6>
+      {% if backups %}
+      <div class="table-responsive">
+        <table class="table table-sm table-hover align-middle mb-0" id="backupsTable">
+          <thead class="table-dark">
+            <tr>
+              <th>Filename</th>
+              <th>Size</th>
+              <th>Created (UTC)</th>
+              <th></th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for b in backups %}
+            <tr id="backup-row-{{ loop.index }}">
+              <td>
+                <a href="/admin/db/backups/{{ b.name }}" class="text-decoration-none">
+                  <i class="bi bi-file-zip me-1 text-muted"></i>{{ b.name }}
+                </a>
+              </td>
+              <td class="text-muted small">{{ b.size_kb }} KB</td>
+              <td class="text-muted small">{{ b.modified }}</td>
+              <td class="text-end">
+                <button
+                  class="btn btn-sm btn-outline-danger"
+                  onclick="deleteBackup('{{ b.name }}', 'backup-row-{{ loop.index }}')"
+                >
+                  <i class="bi bi-trash"></i>
+                </button>
+              </td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+      {% else %}
+      <p class="text-muted small" id="noBackupsMsg">No backups found.</p>
+      {% endif %}
+
+    </div><!-- card-body -->
+  </div><!-- collapse -->
+</div><!-- card -->
+
+<!-- ── Restore confirm modal ─────────────────────────────────────────────── -->
+<div class="modal fade" id="restoreModal" tabindex="-1">
+  <div class="modal-dialog">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h5 class="modal-title text-danger">
+          <i class="bi bi-exclamation-triangle me-2"></i>Confirm Restore
+        </h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+      </div>
+      <div class="modal-body">
+        <p>
+          Restoring from a backup will <strong>permanently erase all current data</strong>
+          and replace it with the contents of the selected file.
+        </p>
+        <p class="mb-0 text-muted small" id="restoreFilename"></p>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+        <button type="button" class="btn btn-danger" id="confirmRestoreBtn" onclick="doRestore()">
+          Yes, restore database
+        </button>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block extra_scripts %}
+<script>
+// ── Create backup ────────────────────────────────────────────────────────────
+async function createBackup() {
+  const btn = document.getElementById('backupBtn');
+  const msg = document.getElementById('backupMsg');
+  btn.disabled = true;
+  btn.innerHTML = '<span class="spinner-border spinner-border-sm me-1"></span>Creating…';
+  msg.textContent = '';
+
+  try {
+    const res = await fetch('/admin/db/backup', { method: 'POST' });
+    const data = await res.json();
+    if (res.ok) {
+      msg.innerHTML = `<span class="text-success"><i class="bi bi-check-circle me-1"></i>Backup created: <strong>${data.filename}</strong></span>`;
+      // Reload to show new entry in the table
+      setTimeout(() => window.location.reload(), 1200);
+    } else {
+      msg.innerHTML = `<span class="text-danger">Error: ${data.detail || 'Backup failed.'}</span>`;
+    }
+  } catch (err) {
+    msg.innerHTML = `<span class="text-danger">Network error: ${err.message}</span>`;
+  } finally {
+    btn.disabled = false;
+    btn.innerHTML = '<i class="bi bi-archive me-1"></i> Create Backup Now';
+  }
+}
+
+// ── Restore — confirm modal ──────────────────────────────────────────────────
+function confirmRestore() {
+  const fileInput = document.getElementById('restoreFile');
+  if (!fileInput.files || !fileInput.files[0]) {
+    document.getElementById('restoreMsg').innerHTML =
+      '<span class="text-danger">Please select a backup file first.</span>';
+    return;
+  }
+  document.getElementById('restoreFilename').textContent =
+    'File: ' + fileInput.files[0].name;
+  new bootstrap.Modal(document.getElementById('restoreModal')).show();
+}
+
+async function doRestore() {
+  const fileInput  = document.getElementById('restoreFile');
+  const confirmBtn = document.getElementById('confirmRestoreBtn');
+  const msg        = document.getElementById('restoreMsg');
+
+  bootstrap.Modal.getInstance(document.getElementById('restoreModal')).hide();
+
+  confirmBtn.disabled = true;
+  msg.innerHTML = '<span class="text-muted"><span class="spinner-border spinner-border-sm me-1"></span>Restoring…</span>';
+
+  const formData = new FormData();
+  formData.append('backup_file', fileInput.files[0]);
+
+  try {
+    const res  = await fetch('/admin/db/restore', { method: 'POST', body: formData });
+    const data = await res.json();
+    if (res.ok) {
+      msg.innerHTML = '<span class="text-success"><i class="bi bi-check-circle me-1"></i>Database restored successfully.</span>';
+    } else {
+      msg.innerHTML = `<span class="text-danger">Error: ${data.detail || 'Restore failed.'}</span>`;
+    }
+  } catch (err) {
+    msg.innerHTML = `<span class="text-danger">Network error: ${err.message}</span>`;
+  } finally {
+    confirmBtn.disabled = false;
+  }
+}
+
+// ── Delete backup ────────────────────────────────────────────────────────────
+async function deleteBackup(filename, rowId) {
+  if (!confirm(`Delete backup "${filename}"?`)) return;
+  const res = await fetch(`/admin/db/backups/${encodeURIComponent(filename)}`, {
+    method: 'DELETE',
+  });
+  if (res.ok) {
+    const row = document.getElementById(rowId);
+    if (row) row.remove();
+    // Show "no backups" message if table is now empty
+    const tbody = document.querySelector('#backupsTable tbody');
+    if (tbody && tbody.querySelectorAll('tr').length === 0) {
+      document.getElementById('backupsTable')?.closest('.table-responsive')?.remove();
+      const noMsg = document.getElementById('noBackupsMsg');
+      if (!noMsg) {
+        const p = document.createElement('p');
+        p.id = 'noBackupsMsg';
+        p.className = 'text-muted small';
+        p.textContent = 'No backups found.';
+        document.querySelector('#dbSection .card-body').appendChild(p);
+      }
+    }
+  } else {
+    alert('Failed to delete backup.');
+  }
+}
+</script>
+{% endblock %}
