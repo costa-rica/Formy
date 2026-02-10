@@ -22,6 +22,7 @@ from typing import List
 
 from loguru import logger
 from sqlmodel import Session, text
+from sqlalchemy.exc import OperationalError
 
 from src.app.utilities import config
 
@@ -94,7 +95,11 @@ def restore_backup(session: Session, zip_bytes: bytes) -> None:
         # Truncate in reverse FK order
         for table in reversed(_TABLE_NAMES):
             session.exec(text(f"DELETE FROM {table}"))  # type: ignore[arg-type]
-        session.exec(text("UPDATE sqlite_sequence SET seq = 0"))  # type: ignore[arg-type]
+        try:
+            session.exec(text("UPDATE sqlite_sequence SET seq = 0"))  # type: ignore[arg-type]
+        except OperationalError:
+            # sqlite_sequence exists only when AUTOINCREMENT tables are present
+            session.rollback()
         session.commit()
 
         # Insert in forward FK order
@@ -117,9 +122,20 @@ def restore_backup(session: Session, zip_bytes: bytes) -> None:
             placeholders = ", ".join(f":{c}" for c in columns)
             insert_sql = f"INSERT INTO {table} ({col_list}) VALUES ({placeholders})"
 
+            existing_emails: set[str] = set()
+            if table == "users" and "email" in columns:
+                rows = session.exec(text("SELECT email FROM users")).all()  # type: ignore[arg-type]
+                existing_emails = {str(r[0]).strip().lower() for r in rows if r and r[0]}
+
             for row_dict in reader:
                 # Convert empty strings to None for nullable columns
                 cleaned = {k: (v if v != "" else None) for k, v in row_dict.items()}
+                if table == "users" and "email" in columns:
+                    email = str(cleaned.get("email") or "").strip().lower()
+                    if email and email in existing_emails:
+                        continue
+                    if email:
+                        existing_emails.add(email)
                 session.exec(text(insert_sql), params=cleaned)  # type: ignore[call-overload]
 
         session.commit()
