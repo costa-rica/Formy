@@ -65,24 +65,24 @@
 
 ## Phase 4: Authentication
 
-- [ ] Create `src/app/utilities/auth.py`:
+- [x] Create `src/app/utilities/auth.py`:
   - Password hashing and verification (bcrypt via passlib)
   - JWT creation and decoding (python-jose) — 30-min expiry, contains `userId` and `email`
   - Signed session cookie helpers (itsdangerous)
   - Auth dependency for protected routes (reads session cookie, returns current user)
   - Admin-only dependency (checks `is_admin` flag)
-- [ ] Create `src/app/utilities/email.py` — Gmail SMTP email sender:
+- [x] Create `src/app/utilities/email.py` — Gmail SMTP email sender:
   - Send verification email with link: `{URL_BASE_WEBSITE}/verify?token={jwt_token}`
   - Use `GMAIL_SMTP_USER`, `GMAIL_SMTP_APP_PASSWORD`, `GMAIL_SMTP_HOST`, `GMAIL_SMTP_PORT`
-- [ ] Create `src/app/routes/auth.py`:
+- [x] Create `src/app/routes/auth.py`:
   - `GET /login` — render login page
   - `POST /login` — validate credentials, check `email_verified`, set session cookie, redirect
   - `GET /register` — render registration page
   - `POST /register` — check `EMAIL_ADMIN_USER` whitelist, create user (`email_verified=false`), send verification email
   - `GET /verify` — decode JWT token, set `email_verified=true`, redirect to login
   - `POST /logout` — clear session cookie, redirect to login
-- [ ] Create `src/app/templates/login.html`
-- [ ] Create `src/app/templates/register.html`
+- [x] Create `src/app/templates/login.html`
+- [x] Create `src/app/templates/register.html`
 
 ---
 
