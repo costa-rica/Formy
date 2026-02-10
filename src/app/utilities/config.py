@@ -64,6 +64,10 @@ ALLOWED_ADMIN_EMAILS: set[str] = {
 PATH_PROJECT_RESOURCES: str | None = os.getenv("PATH_PROJECT_RESOURCES", "").strip() or None
 AUDIO_FILES_PATH: str | None = os.getenv("AUDIO_FILES_PATH", "").strip() or None
 
+# Database
+NAME_DB: str = os.getenv("NAME_DB", "formy.db").strip()
+PATH_DATABASE: str | None = os.getenv("PATH_DATABASE", "").strip() or None
+
 GMAIL_SMTP_USER: str | None = os.getenv("GMAIL_SMTP_USER", "").strip() or None
 GMAIL_SMTP_APP_PASSWORD: str | None = os.getenv("GMAIL_SMTP_APP_PASSWORD", "").strip() or None
 GMAIL_SMTP_HOST: str = os.getenv("GMAIL_SMTP_HOST", "smtp.gmail.com").strip()

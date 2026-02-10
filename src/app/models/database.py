@@ -14,7 +14,7 @@ from src.app.utilities import config
 # ---------------------------------------------------------------------------
 # Engine
 # ---------------------------------------------------------------------------
-_db_path = Path(config.PATH_PROJECT_RESOURCES or ".") / "formy.db"
+_db_path = Path(config.PATH_DATABASE or ".") / config.NAME_DB
 _db_path.parent.mkdir(parents=True, exist_ok=True)
 
 DATABASE_URL = f"sqlite:///{_db_path}"
