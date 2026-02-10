@@ -21,6 +21,20 @@
     <div class="ms-auto d-flex gap-2 align-items-center">
       {% block nav_extra %}{% endblock %}
       {% if user %}
+        <div class="dropdown">
+          <button
+            class="btn btn-sm btn-outline-light dropdown-toggle"
+            type="button"
+            data-bs-toggle="dropdown"
+            aria-expanded="false"
+          >
+            Admin
+          </button>
+          <ul class="dropdown-menu dropdown-menu-end">
+            <li><a class="dropdown-item" href="/admin/questions">Questions</a></li>
+            <li><a class="dropdown-item" href="/admin/responses">Responses</a></li>
+          </ul>
+        </div>
         <form method="post" action="/logout" class="d-inline">
           <button class="btn btn-sm btn-outline-danger">Logout</button>
         </form>
