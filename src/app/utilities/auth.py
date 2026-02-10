@@ -1,7 +1,7 @@
 """
 Authentication utilities:
   - Password hashing / verification (bcrypt directly)
-  - JWT creation / decoding for email verification (python-jose)
+  - JWT creation / decoding for email verification and password reset (python-jose)
   - Signed session cookie helpers (itsdangerous)
   - FastAPI dependencies: get_current_user, require_admin
 """
@@ -60,6 +60,32 @@ def decode_verification_token(token: str) -> dict:
     try:
         payload = jwt.decode(token, config.SECRET_KEY, algorithms=[_JWT_ALGORITHM])
         if payload.get("type") != "email_verify":
+            raise HTTPException(status_code=400, detail="Invalid token type.")
+        return payload
+    except JWTError as exc:
+        raise HTTPException(status_code=400, detail=f"Invalid or expired token: {exc}")
+
+
+def create_password_reset_token(user_id: int, email: str) -> str:
+    """Create a short-lived JWT for password reset (30-min expiry)."""
+    expire = datetime.utcnow() + timedelta(minutes=_JWT_EXPIRY_MINUTES)
+    payload = {
+        "sub": str(user_id),
+        "email": email,
+        "exp": expire,
+        "type": "password_reset",
+    }
+    return jwt.encode(payload, config.SECRET_KEY, algorithm=_JWT_ALGORITHM)
+
+
+def decode_password_reset_token(token: str) -> dict:
+    """
+    Decode and validate a password reset JWT.
+    Raises HTTPException 400 on invalid/expired token.
+    """
+    try:
+        payload = jwt.decode(token, config.SECRET_KEY, algorithms=[_JWT_ALGORITHM])
+        if payload.get("type") != "password_reset":
             raise HTTPException(status_code=400, detail="Invalid token type.")
         return payload
     except JWTError as exc:
