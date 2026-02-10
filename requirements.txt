@@ -6,6 +6,5 @@ sqlmodel
 python-dotenv
 loguru
 python-jose[cryptography]
-passlib[bcrypt]
 itsdangerous
 aiofiles

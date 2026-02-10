@@ -1,6 +1,6 @@
 """
 Authentication utilities:
-  - Password hashing / verification (bcrypt via passlib)
+  - Password hashing / verification (bcrypt directly)
   - JWT creation / decoding for email verification (python-jose)
   - Signed session cookie helpers (itsdangerous)
   - FastAPI dependencies: get_current_user, require_admin
@@ -11,10 +11,10 @@ from __future__ import annotations
 from datetime import datetime, timedelta
 from typing import Optional
 
+import bcrypt
 from fastapi import Cookie, Depends, HTTPException, status
 from itsdangerous import BadSignature, SignatureExpired, URLSafeTimedSerializer
 from jose import JWTError, jwt
-from passlib.context import CryptContext
 from sqlmodel import Session, select
 
 from src.app.models.database import get_session
@@ -22,17 +22,15 @@ from src.app.models.user import User
 from src.app.utilities import config
 
 # ---------------------------------------------------------------------------
-# Password hashing
+# Password hashing  (bcrypt directly — passlib 1.7 is incompatible with bcrypt 4+)
 # ---------------------------------------------------------------------------
-_pwd_context = CryptContext(schemes=["bcrypt"], deprecated="auto")
-
 
 def hash_password(plain: str) -> str:
-    return _pwd_context.hash(plain)
+    return bcrypt.hashpw(plain.encode(), bcrypt.gensalt()).decode()
 
 
 def verify_password(plain: str, hashed: str) -> bool:
-    return _pwd_context.verify(plain, hashed)
+    return bcrypt.checkpw(plain.encode(), hashed.encode())
 
 
 # ---------------------------------------------------------------------------
