@@ -2,8 +2,8 @@
 
 ## Phase 1: Project Setup
 
-- [ ] Create virtual environment: `python -m venv venv`
-- [ ] Create `requirements.txt` with all dependencies:
+- [x] Create virtual environment: `python -m venv venv`
+- [x] Create `requirements.txt` with all dependencies:
   - `fastapi`, `uvicorn[standard]`
   - `jinja2`, `python-multipart`
   - `sqlmodel` (includes SQLAlchemy)
@@ -13,16 +13,16 @@
   - `passlib[bcrypt]` (password hashing)
   - `itsdangerous` (signed session cookies)
   - `aiofiles` (async file I/O for audio uploads)
-- [ ] Install dependencies into venv: `venv/bin/pip install -r requirements.txt`
-- [ ] Create directory structure:
+- [x] Install dependencies into venv: `venv/bin/pip install -r requirements.txt`
+- [x] Create directory structure:
   - `src/app/`
   - `src/app/routes/`
   - `src/app/models/`
   - `src/app/utilities/`
   - `src/app/templates/`
   - `src/app/static/`
-- [ ] Create `.env.example` with all env variables documented (values blank for secrets)
-- [ ] Add `URL_BASE_WEBSITE` to `.env` and `.env.example` (base URL of the app, used in email links)
+- [x] Create `.env.example` with all env variables documented (values blank for secrets)
+- [x] Add `URL_BASE_WEBSITE` to `.env` and `.env.example` (base URL of the app, used in email links)
 
 ---
 
