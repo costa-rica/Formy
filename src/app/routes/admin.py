@@ -55,8 +55,9 @@ async def admin_root(
 ):
     backups = db_backup.list_backups()
     return _templates().TemplateResponse(
+        request,
         "admin/index.html",
-        {"request": request, "user": current_user, "backups": backups},
+        {"user": current_user, "backups": backups},
     )
 
 
@@ -71,8 +72,9 @@ async def questions_page(
 ):
     questions = db.exec(select(Question).order_by(Question.id)).all()
     return _templates().TemplateResponse(
+        request,
         "admin/questions.html",
-        {"request": request, "questions": questions, "user": current_user},
+        {"questions": questions, "user": current_user},
     )
 
 
@@ -191,9 +193,9 @@ async def responses_page(
         summaries[person.id] = {"count": count, "updated_at": latest}
 
     return _templates().TemplateResponse(
+        request,
         "admin/responses.html",
         {
-            "request": request,
             "people": people,
             "summaries": summaries,
             "user": current_user,

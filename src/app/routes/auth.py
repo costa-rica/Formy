@@ -51,7 +51,7 @@ def _templates():
 # ---------------------------------------------------------------------------
 @router.get("/login", response_class=HTMLResponse)
 async def login_page(request: Request):
-    return _templates().TemplateResponse("login.html", {"request": request})
+    return _templates().TemplateResponse(request, "login.html")
 
 
 # ---------------------------------------------------------------------------
@@ -69,15 +69,17 @@ async def login(
 
     if not user or not verify_password(password, user.password):
         return _templates().TemplateResponse(
+            request,
             "login.html",
-            {"request": request, "error": "Invalid email or password."},
+            {"error": "Invalid email or password."},
             status_code=401,
         )
 
     if not user.email_verified:
         return _templates().TemplateResponse(
+            request,
             "login.html",
-            {"request": request, "error": "Please verify your email before logging in."},
+            {"error": "Please verify your email before logging in."},
             status_code=403,
         )
 
@@ -99,7 +101,7 @@ async def login(
 # ---------------------------------------------------------------------------
 @router.get("/register", response_class=HTMLResponse)
 async def register_page(request: Request):
-    return _templates().TemplateResponse("register.html", {"request": request})
+    return _templates().TemplateResponse(request, "register.html")
 
 
 # ---------------------------------------------------------------------------
@@ -118,8 +120,9 @@ async def register(
     # Check whitelist
     if normalised_email not in config.ALLOWED_ADMIN_EMAILS:
         return _templates().TemplateResponse(
+            request,
             "register.html",
-            {"request": request, "error": "This email is not authorised to register."},
+            {"error": "This email is not authorised to register."},
             status_code=403,
         )
 
@@ -127,8 +130,9 @@ async def register(
     existing = db.exec(select(User).where(User.email == normalised_email)).first()
     if existing:
         return _templates().TemplateResponse(
+            request,
             "register.html",
-            {"request": request, "error": "An account with this email already exists."},
+            {"error": "An account with this email already exists."},
             status_code=409,
         )
 
@@ -153,11 +157,9 @@ async def register(
 
     logger.info(f"New user registered: {user.email}")
     return _templates().TemplateResponse(
+        request,
         "register.html",
-        {
-            "request": request,
-            "success": "Registration successful! Check your email to verify your account.",
-        },
+        {"success": "Registration successful! Check your email to verify your account."},
     )
 
 
@@ -176,8 +178,9 @@ async def verify_email(
     user = db.get(User, user_id)
     if not user:
         return _templates().TemplateResponse(
+            request,
             "login.html",
-            {"request": request, "error": "User not found."},
+            {"error": "User not found."},
             status_code=404,
         )
 
@@ -189,8 +192,9 @@ async def verify_email(
         logger.info(f"Email verified for user: {user.email}")
 
     return _templates().TemplateResponse(
+        request,
         "login.html",
-        {"request": request, "success": "Email verified! You can now log in."},
+        {"success": "Email verified! You can now log in."},
     )
 
 
@@ -209,7 +213,7 @@ async def logout():
 # ---------------------------------------------------------------------------
 @router.get("/forgot-password", response_class=HTMLResponse)
 async def forgot_password_page(request: Request):
-    return _templates().TemplateResponse("forgot_password.html", {"request": request})
+    return _templates().TemplateResponse(request, "forgot_password.html")
 
 
 # ---------------------------------------------------------------------------
@@ -239,8 +243,9 @@ async def forgot_password(
             logger.error(f"Could not send password reset email to {user.email}: {exc}")
 
     return _templates().TemplateResponse(
+        request,
         "forgot_password.html",
-        {"request": request, "success": success_msg},
+        {"success": success_msg},
     )
 
 
@@ -254,12 +259,14 @@ async def reset_password_page(request: Request, token: str):
         decode_password_reset_token(token)
     except Exception:
         return _templates().TemplateResponse(
+            request,
             "reset_password.html",
-            {"request": request, "token": token, "token_error": True},
+            {"token": token, "token_error": True},
         )
     return _templates().TemplateResponse(
+        request,
         "reset_password.html",
-        {"request": request, "token": token},
+        {"token": token},
     )
 
 
@@ -277,16 +284,18 @@ async def reset_password(
         payload = decode_password_reset_token(token)
     except Exception:
         return _templates().TemplateResponse(
+            request,
             "reset_password.html",
-            {"request": request, "token": token, "token_error": True},
+            {"token": token, "token_error": True},
         )
 
     user_id = int(payload["sub"])
     user = db.get(User, user_id)
     if not user:
         return _templates().TemplateResponse(
+            request,
             "reset_password.html",
-            {"request": request, "token": token, "error": "User not found."},
+            {"token": token, "error": "User not found."},
         )
 
     user.password = hash_password(password)
@@ -296,6 +305,7 @@ async def reset_password(
     logger.info(f"Password reset completed for user: {user.email}")
 
     return _templates().TemplateResponse(
+        request,
         "login.html",
-        {"request": request, "success": "Password updated successfully. You can now sign in."},
+        {"success": "Password updated successfully. You can now sign in."},
     )

@@ -44,8 +44,9 @@ async def questionnaire_page(
         .order_by(Question.id)
     ).all()
     return _templates().TemplateResponse(
+        request,
         "questionnaire.html",
-        {"request": request, "questions": questions},
+        {"questions": questions},
     )
 
 
@@ -136,4 +137,4 @@ async def submit_questionnaire(
 # ---------------------------------------------------------------------------
 @router.get("/thank-you", response_class=HTMLResponse)
 async def thank_you(request: Request):
-    return _templates().TemplateResponse("thank_you.html", {"request": request})
+    return _templates().TemplateResponse(request, "thank_you.html")
